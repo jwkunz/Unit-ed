@@ -37,6 +37,10 @@ Unit-ed/
 
 ### Web Application
 
+Use the hosted web app directly on GitHub Pages: [https://jwkunz.github.io/Unit-ed/](https://jwkunz.github.io/Unit-ed/)
+
+Or run locally:
+
 1. Open `web/index.html` directly in your browser, or build the portable single-file bundle:
    ```bash
    ./package.sh
