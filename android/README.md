@@ -19,4 +19,11 @@ Requires JDK 17 and Android SDK (API 35):
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
+To build a signed release APK directly via Gradle, set `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` and run:
+
+```bash
+./gradlew :app:assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
+```
+
 Pass `-PskipWebBuild` to reuse an existing `../dist/unit_ed_single_file.html` without re-running `../package.sh`.

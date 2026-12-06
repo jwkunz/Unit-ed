@@ -22,11 +22,20 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Ensure tag points to main
+      - name: Ensure tag points to main and matches VERSION
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
           git fetch origin main
           git merge-base --is-ancestor "${GITHUB_SHA}" "origin/main"
+          FILE_VERSION="$(tr -d '[:space:]' < VERSION)"
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          if [ "${TAG_VERSION}" != "${FILE_VERSION}" ]; then
+            echo "Tag version (${TAG_VERSION}) does not match VERSION file (${FILE_VERSION})" >&2
+            exit 1
+          fi
+
+      - name: Export version
+        run: echo "APP_VERSION=$(tr -d '[:space:]' < VERSION)" >> "${GITHUB_ENV}"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -48,27 +57,57 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build Android debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon
-        working-directory: android
-
-      - name: Prepare release artifacts
+      - name: Prepare Android signing keystore
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/unit_ed_android_debug.apk
+          if [ -n "${KEYSTORE_B64}" ]; then
+            printf '%s' "${KEYSTORE_B64}" | base64 --decode > "${RUNNER_TEMP}/release.keystore"
+            echo "signed=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "signed=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Build Android release APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ steps.signing.outputs.signed == 'true' && format('{0}/release.keystore', runner.temp) || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease --no-daemon
+
+      - name: Verify APK signature and prepare release artifacts
+        run: |
+          cp dist/unit_ed_single_file.html "dist/unit_ed_v${APP_VERSION}_single_file.html"
+          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
+            APK_SRC="android/app/build/outputs/apk/release/app-release.apk"
+            APK_DST="dist/unit_ed_v${APP_VERSION}_release.apk"
+            APKSIGNER="$(find "${ANDROID_HOME}/build-tools" -name apksigner | sort -V | tail -n 1)"
+            "${APKSIGNER}" verify --print-certs "${APK_SRC}"
+          else
+            APK_SRC="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+            APK_DST="dist/unit_ed_v${APP_VERSION}_release_unsigned.apk"
+          fi
+          cp "${APK_SRC}" "${APK_DST}"
+          echo "APK_DST=${APK_DST}" >> "${GITHUB_ENV}"
+          echo "HTML_DST=dist/unit_ed_v${APP_VERSION}_single_file.html" >> "${GITHUB_ENV}"
 
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: unit-ed-build
+          name: unit-ed-v${{ env.APP_VERSION }}
           path: |
-            dist/unit_ed_single_file.html
-            dist/unit_ed_android_debug.apk
+            ${{ env.HTML_DST }}
+            ${{ env.APK_DST }}
 
       - name: Publish GitHub release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          name: Unit-ed v${{ env.APP_VERSION }}
           generate_release_notes: true
           files: |
-            dist/unit_ed_single_file.html
-            dist/unit_ed_android_debug.apk
+            ${{ env.HTML_DST }}
+            ${{ env.APK_DST }}

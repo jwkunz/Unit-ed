@@ -70,13 +70,13 @@ node --test tests/engine.test.mjs
 
 ## Releases
 
-Pushing a version tag matching `v*` on `main` triggers `.github/workflows/release.yml`, which:
+Pushing a version tag matching `v*` on `main` (matching `VERSION`) triggers `.github/workflows/release.yml`, which:
 
-1. Verifies the tag commit is on `main`.
+1. Verifies the tag commit is on `main` and matches `VERSION`.
 2. Runs `node --test tests/engine.test.mjs`.
-3. Builds `dist/unit_ed_single_file.html` via `./package.sh`.
-4. Builds the Android APK via `./android/gradlew -p android :app:assembleDebug`.
-5. Publishes both artifacts to the GitHub Release.
+3. Builds `dist/unit_ed_v<version>_single_file.html` via `./package.sh`.
+4. Builds and signs `dist/unit_ed_v<version>_release.apk` via `./android/gradlew -p android :app:assembleRelease` using GitHub Actions signing secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`).
+5. Publishes both versioned artifacts to the GitHub Release.
 
 ## License
 
