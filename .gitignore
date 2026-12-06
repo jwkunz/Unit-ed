@@ -1,0 +1,18 @@
+# Build outputs
+dist/
+*.apk
+
+# Android / Gradle
+android/.gradle/
+android/local.properties
+android/build/
+android/app/build/
+android/.idea/
+android/*.iml
+android/app/src/main/assets/index.html
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+*~
